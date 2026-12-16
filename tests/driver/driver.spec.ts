@@ -322,6 +322,17 @@ test('waits for the person to pick one of two replies', async ({ page }) => {
   expect(res.extraction?.text).toContain('CHOSEN');
 });
 
+test('reads a reply shown in a code window, one like the previous one', async ({ page }) => {
+  await open(page, 'mode=code-window');
+  const first = await run(page, mockProvider, 40);
+  const second = await run(page, mockProvider, 40);
+
+  expect(first.ok).toBe(true);
+  expect(second.ok).toBe(true);
+  expect(second.extraction?.text.startsWith('{')).toBe(true);
+  expect(second.extraction?.text).not.toBe(first.extraction?.text);
+});
+
 test('reports no-new-message when nothing ever replies', async ({ page }) => {
   await open(page, 'mode=silent', { newMessageTimeoutMs: 1200 });
   const res = await run(page);

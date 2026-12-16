@@ -27,6 +27,31 @@ export function isVisible(el: Element): boolean {
  * `textContent` is layout-independent, so it is the fallback whenever innerText looks empty.
  */
 export function readText(el: HTMLElement): string {
+  if (el.querySelector('.view-lines')) return readWithCodeWindows(el);
+  return readPlain(el);
+}
+
+/**
+ * Some chats show code, or a whole JSON reply, in an embedded editor. Its page text starts
+ * with the column of line numbers, and its lines need not be in reading order. Take the
+ * lines alone, ordered by where they are drawn.
+ */
+function readWithCodeWindows(el: Element): string {
+  if (el.matches('.view-lines')) {
+    return Array.from(el.querySelectorAll<HTMLElement>('.view-line'))
+      .sort((a, b) => parseFloat(a.style.top) - parseFloat(b.style.top))
+      .map((line) => (line.textContent ?? '').replace(/\u00a0/g, ' '))
+      .join('\n');
+  }
+  if (el.matches('.margin, textarea')) return '';
+  if (!el.querySelector('.view-lines, .margin')) return readPlain(el as HTMLElement);
+  return Array.from(el.children)
+    .map(readWithCodeWindows)
+    .filter((part) => part.trim().length > 0)
+    .join('\n');
+}
+
+function readPlain(el: HTMLElement): string {
   const inner = el.innerText ?? '';
   if (inner.trim().length > 0) return inner;
   const raw = el.textContent ?? '';

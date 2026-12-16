@@ -24,6 +24,8 @@
  *   ?mode=greyed-send send button gets a `disabled` class, then turns into an unnamed stop
  *                     icon; one long silent gap                                   (real Qwen)
  *   ?mode=choice      two replies and a button under each; one remains once picked  (real Qwen)
+ *   ?mode=code-window reply sits in an editor: line numbers first, lines out of order, no
+ *                     per-turn id                                                 (real Qwen)
  *
  *   &toolbar=yes      a Copy button appears under a finished reply
  *   &words=N          length of the generated reply (default 220)
@@ -151,6 +153,28 @@ async function respond(prompt) {
     sendBtn.setAttribute('data-testid', 'send-button');
     sendBtn.setAttribute('aria-label', 'Send message');
     sendBtn.className = 'act-send disabled';
+    return;
+  }
+
+  if (mode === 'code-window') {
+    const el = document.createElement('div');
+    el.className = 'msg assistant';
+    const margin = el.appendChild(document.createElement('div'));
+    margin.className = 'margin';
+    for (let n = 1; n <= 60; n++) margin.appendChild(document.createElement('div')).textContent = n;
+    const lines = el.appendChild(document.createElement('div'));
+    lines.className = 'view-lines';
+    lines.style.cssText = 'position:relative;height:80px';
+    const source = ['{', `"reply": ${++turnSeq},`, '"note": "the same opening every time"', '}'];
+    for (const i of [2, 0, 3, 1]) {
+      const line = lines.appendChild(document.createElement('div'));
+      line.className = 'view-line';
+      line.style.cssText = `position:absolute;top:${i * 20}px`;
+      line.textContent = source[i].replaceAll(' ', '\u00a0');
+    }
+    thread.appendChild(el);
+    stopBtn.hidden = true;
+    sendBtn.disabled = false;
     return;
   }
 

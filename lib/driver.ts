@@ -363,7 +363,11 @@ function attrSignature(el: HTMLElement): string | null {
   return null;
 }
 
-const textSignature = (el: HTMLElement) => `text=${readText(el).slice(0, 160)}`;
+// Both ends and the length: two replies in the same template open with identical text.
+const textSignature = (el: HTMLElement) => {
+  const text = readText(el);
+  return `text=${text.length}:${text.slice(0, 160)}:${text.slice(-160)}`;
+};
 
 interface TurnView {
   selector: string | null;
