@@ -398,9 +398,21 @@ async function writeFinalSummary(endReason: EndReason): Promise<void> {
   // A stop request must not prevent the summary — the user still wants to know what happened.
   const wasStopped = stopRequested;
   stopRequested = false;
+  // A note queued too late for any round still has one reader left.
+  const latest = await getRun();
+  const note = latest.pendingSteer?.trim();
+  if (note) {
+    await setRun({
+      ...latest,
+      pendingSteer: null,
+      steers: [...latest.steers, { round: latest.round, text: note, at: new Date().toISOString() }],
+    });
+    await appendLog('info', `Your note goes to the closing summary: "${note.slice(0, 80)}"`);
+  }
+
   const outcome = await sendTo(
     narrator,
-    finalSummaryPrompt(run.config, endReason, roundsCompleted, names),
+    finalSummaryPrompt(run.config, endReason, roundsCompleted, names, note),
     MIN_SUMMARY_CHARS,
     run.round,
   );

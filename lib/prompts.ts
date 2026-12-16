@@ -123,6 +123,8 @@ export function narratorSeed(config: RunConfig, participantNames: string[]): str
     '  "rationale": "<one sentence on whether the panel has stopped making progress>"',
     '}',
     '',
+    'Write every text value in the language of the TOPIC.',
+    '',
     'ABOUT "plainSummary"',
     'Three or four sentences a curious 12-year-old could follow. No jargon — if a term is',
     'unavoidable, explain it in the same breath. Name who did what, using the participant',
@@ -182,6 +184,7 @@ export function finalSummaryPrompt(
   endReason: EndReason,
   roundsCompleted: number,
   participantNames: string[],
+  note?: string,
 ): string {
   return [
     'The panel has finished. Ignore the JSON format for this final message only — reply in',
@@ -191,6 +194,11 @@ export function finalSummaryPrompt(
     `ROUNDS COMPLETED: ${roundsCompleted}`,
     `PARTICIPANTS: ${participantNames.join(', ')}`,
     `TOPIC: ${config.topic}`,
+    '',
+    'Write the whole account, headings included, in the language of the TOPIC.',
+    ...(note
+      ? ['', 'THE PERSON WHO RUNS THE PANEL ASKS, FOR THIS ACCOUNT:', note]
+      : []),
     '',
     'Write a closing account of what actually happened, covering:',
     '',

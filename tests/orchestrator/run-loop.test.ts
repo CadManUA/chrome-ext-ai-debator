@@ -665,6 +665,29 @@ describe('closing summary', () => {
     expect(getRunState().finalSummary?.text.length).toBeGreaterThan(300);
   });
 
+  it('carries a note that came too late for any round', async () => {
+    setup(
+      new Map([
+        [1, { results: [reply('alpha')] }],
+        [2, { results: [reply('beta')] }],
+        [9, { results: [ok('READY'), NARRATOR_JSON, LONG] }],
+      ]),
+    );
+    const orch = await loadOrchestrator();
+    const running = orch.startRun({ ...CONFIG, maxRounds: 1 }, [
+      seat(1, 'A'),
+      seat(2, 'B'),
+      seat(9, 'N', 'narrator'),
+    ]);
+    // Round 1 is under way, so no later round will pick the note up.
+    expect(await waitFor(() => (fake.prompts.get(1)?.length ?? 0) > 0)).toBe(true);
+    await patchPending('Draw full conclusions.');
+    await running;
+
+    expect(fake.prompts.get(9)!.at(-1)).toContain('Draw full conclusions.');
+    expect(getRunState().pendingSteer).toBeNull();
+  });
+
   it('does not leave the summary sitting in the transcript as a round turn', async () => {
     setup(
       new Map([
