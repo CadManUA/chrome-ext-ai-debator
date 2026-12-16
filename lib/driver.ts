@@ -1,5 +1,6 @@
 import { collectDiagnostics } from './diagnostics';
 import { anyVisible, deepQueryAll, firstVisible, isVisible, readText, sleep } from './dom';
+import { ASK_FOR_TEXT, PICTURE, explainFailure, holdsPicture } from './replyKinds';
 import type {
   Diagnostics,
   DriveFailure,
@@ -142,10 +143,11 @@ export async function submitTurn(
     return { ok: true, before, idleAction, timings, warning };
   } catch (err) {
     const de = err instanceof DriveError ? err : undefined;
+    const why = explainFailure();
     return {
       ok: false,
-      failure: de?.failure ?? 'driver-error',
-      detail: de?.detail ?? String(err),
+      failure: why?.failure ?? de?.failure ?? 'driver-error',
+      detail: why?.detail ?? de?.detail ?? String(err),
       timings,
       diagnostics: collectDiagnostics(de ? de.failure : 'unexpected error'),
     };
@@ -165,21 +167,11 @@ export async function awaitTurn(
   const t = (k: string, from: number) => (timings[k] = Math.round(performance.now() - from));
   let extracted: TurnExtraction | undefined;
 
+  let askedForText = false;
+
   try {
     let p = performance.now();
-    const appeared = await waitFor(() => {
-      const now = lastTurnKey(adapter);
-      return now.key !== null && now.key !== before.key ? true : undefined;
-    }, driverTimings.newMessageTimeoutMs);
-    if (!appeared) {
-      raise(
-        'no-new-message',
-        lastTurnKey(adapter).key === null
-          ? 'no element on this page matched the response selectors — this adapter needs ' +
-            'updating; use Diagnose on this tab'
-          : 'the newest assistant turn never changed — the model may not have replied',
-      );
-    }
+    await awaitNewTurn(adapter, before);
     t('firstToken', p);
 
     // Look, judge, and if the answer merely looks unfinished, wait longer and look again.
@@ -192,8 +184,23 @@ export async function awaitTurn(
 
       p = performance.now();
       extracted = extract(adapter, before.key);
-      const problem = judge(extracted, req, adapter);
+      let problem = judge(extracted, req, adapter);
       t(look === 0 ? 'extract' : `extract${look}`, p);
+
+      if (problem && pictureInstead(adapter, before, extracted, req)) {
+        if (askedForText) {
+          problem = new DriveError(PICTURE.failure, PICTURE.detail);
+        } else {
+          askedForText = true;
+          const asked = await submitTurn(adapter, { ...req, prompt: ASK_FOR_TEXT });
+          if (!asked.ok) throw new DriveError(PICTURE.failure, PICTURE.detail);
+          before = asked.before!;
+          idleAction = asked.idleAction;
+          await awaitNewTurn(adapter, before);
+          look = -1;
+          continue;
+        }
+      }
 
       if (!problem) break;
       if (look >= driverTimings.settleQuietMs.length || !SETTLE_RETRYABLE.includes(problem.failure)) {
@@ -204,10 +211,11 @@ export async function awaitTurn(
     return { ok: true, extraction: extracted, before, timings, warning };
   } catch (err) {
     const de = err instanceof DriveError ? err : undefined;
+    const why = explainFailure(extracted?.text);
     return {
       ok: false,
-      failure: de?.failure ?? 'driver-error',
-      detail: de?.detail ?? String(err),
+      failure: why?.failure ?? de?.failure ?? 'driver-error',
+      detail: why?.detail ?? de?.detail ?? String(err),
       before,
       warning,
       extraction: extracted,
@@ -215,6 +223,34 @@ export async function awaitTurn(
       diagnostics: collectDiagnostics(de ? de.failure : 'unexpected error'),
     };
   }
+}
+
+async function awaitNewTurn(adapter: ProviderAdapter, before: TurnKey): Promise<void> {
+  const appeared = await waitFor(() => {
+    const now = lastTurnKey(adapter);
+    return now.key !== null && now.key !== before.key ? true : undefined;
+  }, driverTimings.newMessageTimeoutMs);
+  if (appeared) return;
+  raise(
+    'no-new-message',
+    lastTurnKey(adapter).key === null
+      ? 'no element on this page matched the response selectors — this adapter needs ' +
+        'updating; use Diagnose on this tab'
+      : 'the newest assistant turn never changed — the model may not have replied',
+  );
+}
+
+/** The new turn holds a picture and too little text to be the answer. */
+function pictureInstead(
+  adapter: ProviderAdapter,
+  before: TurnKey,
+  extracted: TurnExtraction | undefined,
+  req: DriveRequest,
+): boolean {
+  const view = turnView(adapter);
+  const turn = view.els[view.els.length - 1];
+  if (!turn || view.keys[view.keys.length - 1] === before.key) return false;
+  return (extracted?.text.trim().length ?? 0) < req.minChars && holdsPicture(turn);
 }
 
 /** Both phases back to back — serial mode, and what the driver tests exercise. */

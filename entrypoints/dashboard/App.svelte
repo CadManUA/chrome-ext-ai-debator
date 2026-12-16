@@ -83,6 +83,14 @@
     const i = run.incident;
     if (!i) return '';
     switch (i.failure) {
+      case 'rate-limited':
+        return `${i.displayName}: лимит сообщений исчерпан (круг ${i.round}).`;
+      case 'site-busy':
+        return `${i.displayName}: сайт занят или ошибся (круг ${i.round}).`;
+      case 'captcha':
+        return `${i.displayName}: нужна ваша проверка «я не робот» (круг ${i.round}).`;
+      case 'picture-only':
+        return `${i.displayName} ответил картинкой (круг ${i.round}).`;
       case 'implausible-response':
       case 'extract-empty':
         return `Couldn't read a complete reply from ${i.displayName} in round ${i.round}.`;
@@ -159,6 +167,11 @@
                heading or "Thinking…" means the selector is on the wrong element, and no
                amount of waiting or re-reading will fix that. -->
           <span class="read">We read: “{run.incident.extracted}”</span>
+        {/if}
+        {#if ['extract-empty', 'no-new-message', 'detect-timeout'].includes(run.incident.failure ?? '')}
+          <span class="advice">
+            Незнакомый вид ответа? Нажмите <b>Export run</b>: снимок страницы уже внутри файла.
+          </span>
         {/if}
         {#if run.incident.canRecheck}
           <!-- Ordering is the advice: re-reading is free and usually right, sending again

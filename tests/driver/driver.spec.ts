@@ -333,6 +333,26 @@ test('reads a reply shown in a code window, one like the previous one', async ({
   expect(second.extraction?.text).not.toBe(first.extraction?.text);
 });
 
+for (const [mode, failure] of [
+  ['limit', 'rate-limited'],
+  ['captcha', 'captcha'],
+] as const) {
+  test(`names the reason when the site shows a ${mode} instead of a reply`, async ({ page }) => {
+    await open(page, `mode=${mode}`, { newMessageTimeoutMs: 1200 });
+    const res = await run(page);
+
+    expect(res.failure).toBe(failure);
+  });
+}
+
+test('asks for text when the reply is a picture', async ({ page }) => {
+  await open(page, 'mode=picture&words=60&speed=5');
+  const res = await run(page);
+
+  expect(res.ok).toBe(true);
+  expect(res.extraction?.text).toContain('CONVERGED');
+});
+
 test('reports no-new-message when nothing ever replies', async ({ page }) => {
   await open(page, 'mode=silent', { newMessageTimeoutMs: 1200 });
   const res = await run(page);

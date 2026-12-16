@@ -104,6 +104,10 @@ export type DriveFailure =
   /** Believable length, but the reply's own closing line is missing — a fragment. */
   | 'incomplete-reply'
   | 'prompt-echo'
+  | 'rate-limited'
+  | 'site-busy'
+  | 'captcha'
+  | 'picture-only'
   | 'driver-error';
 
 /**

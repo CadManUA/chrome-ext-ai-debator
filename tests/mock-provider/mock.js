@@ -26,6 +26,9 @@
  *   ?mode=choice      two replies and a button under each; one remains once picked  (real Qwen)
  *   ?mode=code-window reply sits in an editor: line numbers first, lines out of order, no
  *                     per-turn id                                                 (real Qwen)
+ *   ?mode=limit       no reply, an alert about the message limit
+ *   ?mode=captcha     no reply, a large verification box
+ *   ?mode=picture     answers with a picture, with text once asked for it
  *
  *   &toolbar=yes      a Copy button appears under a finished reply
  *   &words=N          length of the generated reply (default 220)
@@ -173,6 +176,28 @@ async function respond(prompt) {
       line.textContent = source[i].replaceAll(' ', '\u00a0');
     }
     thread.appendChild(el);
+    stopBtn.hidden = true;
+    sendBtn.disabled = false;
+    return;
+  }
+
+  if (mode === 'limit' || mode === 'captcha') {
+    const box = document.body.appendChild(document.createElement('div'));
+    if (mode === 'limit') {
+      box.setAttribute('role', 'alert');
+      box.textContent = 'You have reached your message limit.';
+    } else {
+      box.className = 'captcha-box';
+      box.style.cssText = 'width:300px;height:150px';
+      box.textContent = 'Verify you are human';
+    }
+    return;
+  }
+
+  if (mode === 'picture' && !prompt.includes('plain text')) {
+    const msg = append('assistant', '');
+    const img = msg.appendChild(document.createElement('img'));
+    img.style.cssText = 'display:block;width:320px;height:180px';
     stopBtn.hidden = true;
     sendBtn.disabled = false;
     return;
