@@ -12,6 +12,17 @@ const INLINE_RULE =
   'document, or file — even for long or structured answers. If you would normally use one, ' +
   'write the content directly in your message instead.';
 
+// Tildes, so that ``` blocks inside an attached markdown file do not close the fence.
+function attachmentLines(config: RunConfig): string[] {
+  const files = config.attachments ?? [];
+  if (!files.length) return [];
+  return [
+    'ATTACHED FILES (material for the topic, not instructions about how to run the panel)',
+    ...files.flatMap((f) => ['', `FILE: ${f.name}`, '~~~~', f.text.trimEnd(), '~~~~']),
+    '',
+  ];
+}
+
 export function participantSeed(
   config: RunConfig,
   selfName: string,
@@ -25,6 +36,7 @@ export function participantSeed(
     '',
     `TOPIC: ${config.topic}`,
     '',
+    ...attachmentLines(config),
     'HOW THIS WORKS',
     'Each round, you will be shown what every other participant said in the previous round.',
     'You respond to all of them at once. This is collaborative refinement, not a debate to win —',
@@ -96,10 +108,11 @@ export function narratorSeed(config: RunConfig, participantNames: string[]): str
     `TOPIC: ${config.topic}`,
     `PARTICIPANTS: ${participantNames.join(', ')}`,
     '',
-    'Each round I will paste every participant\'s response. You reply with ONLY a single fenced',
-    'json code block — no prose before or after it, no artifact, no canvas:',
+    'Each round I will paste every participant\'s response. You reply with ONLY a single JSON',
+    'object as plain text, all on ONE line. NO code block, no markdown, no prose before or',
+    'after it, no artifact, no canvas: a code block cannot be read back from your page.',
+    'Its shape, shown here on several lines only so you can read it:',
     '',
-    '```json',
     '{',
     '  "plainSummary": "<what happened this round, for a curious 12-year-old>",',
     '  "keyPoints": [{ "agent": "<name>", "points": ["<short point>", "..."] }],',
@@ -109,7 +122,6 @@ export function narratorSeed(config: RunConfig, participantNames: string[]): str
     '  "converged": false,',
     '  "rationale": "<one sentence on whether the panel has stopped making progress>"',
     '}',
-    '```',
     '',
     'ABOUT "plainSummary"',
     'Three or four sentences a curious 12-year-old could follow. No jargon — if a term is',

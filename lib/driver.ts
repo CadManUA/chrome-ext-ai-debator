@@ -54,8 +54,8 @@ const E2E = import.meta.env.WXT_E2E === 'true';
  * `staleStopMs` above.
  */
 export const driverTimings = {
-  newMessageTimeoutMs: E2E ? 3_000 : 45_000,
-  detectTimeoutMs: E2E ? 30_000 : 300_000,
+  newMessageTimeoutMs: E2E ? 3_000 : 120_000,
+  detectTimeoutMs: E2E ? 30_000 : 600_000,
   staleStopMs: E2E ? 5_000 : STALE_STOP_DEFAULT_MS,
   /**
    * Quiescence threshold. ChatGPT logged 85–97 mutation bursts inside a single long response,
@@ -63,10 +63,10 @@ export const driverTimings = {
    */
   quiescenceMs: E2E ? 250 : 1_800,
   /**
-   * Multiplier applied when we have NO generating signal to corroborate with, so silence is
-   * all we have. The pessimistic path; anything with a working stop control finishes sooner.
+   * Silence accepted as the end of a reply when the page gives no positive sign at all. Long,
+   * because a reasoning model is silent too.
    */
-  quiescenceConfirm: 3,
+  unsignalledQuietMs: E2E ? 750 : 60_000,
   /** Once generation has demonstrably started and stopped, this much quiet is enough. */
   stopGoneConfirmMs: E2E ? 150 : 900,
   /** How often the waiting loops look at the page. */
@@ -481,7 +481,7 @@ async function awaitQuiescence(
   minQuietMs = 0,
   idleAction?: string | null,
 ): Promise<void> {
-  const deadline = performance.now() + driverTimings.detectTimeoutMs;
+  let deadline = performance.now() + driverTimings.detectTimeoutMs;
   let lastMutation = performance.now();
 
   const observer = new MutationObserver(() => {
@@ -515,6 +515,14 @@ async function awaitQuiescence(
         lastMutation = performance.now();
       }
 
+      // Two replies side by side: nothing is finished until the person picks one, and the
+      // time they take is not the model's.
+      if (choiceAsked()) {
+        lastMutation = performance.now();
+        deadline = lastMutation + driverTimings.detectTimeoutMs;
+        continue;
+      }
+
       const quietFor = performance.now() - lastMutation;
 
       // The provider's own answer, and the primary signal: the composer's action control
@@ -543,8 +551,9 @@ async function awaitQuiescence(
       // Fast path: generation demonstrably started and has demonstrably stopped.
       if (sawStop && performance.now() - stopGoneSince >= driverTimings.stopGoneConfirmMs) {
         if (quietFor >= driverTimings.quiescenceMs) return;
-      } else if (quietFor >= driverTimings.quiescenceMs * driverTimings.quiescenceConfirm) {
-        // Slow path: no usable stop button, so silence is all we have. Demand more of it.
+      } else if (quietFor >= driverTimings.quiescenceMs && replyControlsShown(adapter)) {
+        return;
+      } else if (quietFor >= driverTimings.unsignalledQuietMs) {
         return;
       }
     }
@@ -575,6 +584,49 @@ const GENERIC_STOP_SELECTORS = [
 
 function stopSignal(adapter: ProviderAdapter): string | null {
   return anyVisible(adapter.generating.stopSelectors) ?? anyVisible(GENERIC_STOP_SELECTORS);
+}
+
+/** The label under each of two replies a chat asks the person to choose between. */
+const CHOICE_LABEL = /^(предпочитаю этот ответ|i prefer this (response|answer))$/i;
+
+function choiceAsked(): boolean {
+  return deepQueryAll('button').some(
+    (b) => CHOICE_LABEL.test(b.textContent?.trim() ?? '') && isVisible(b),
+  );
+}
+
+/** The row of controls a chat puts under a reply once it is complete. */
+const REPLY_CONTROLS = [
+  'button[aria-label*="copy" i]',
+  'button[aria-label*="копировать" i]',
+  '[role="button"][aria-label*="copy" i]',
+  'button[data-testid*="copy" i]',
+];
+
+/** How far above the reply its control row can sit. */
+const REPLY_CONTROLS_DEPTH = 4;
+
+function replyControlsShown(adapter: ProviderAdapter): boolean {
+  const { els } = turnView(adapter);
+  const turn = els[els.length - 1];
+  if (!turn) return false;
+
+  let scope = turn.parentElement;
+  for (let depth = 0; scope && depth < REPLY_CONTROLS_DEPTH; depth++, scope = scope.parentElement) {
+    if (scope === document.body || scope.tagName === 'MAIN') return false;
+    if (els.some((other) => other !== turn && scope!.contains(other))) return false;
+    const found = REPLY_CONTROLS.some((sel) =>
+      Array.from(scope!.querySelectorAll(sel)).some(
+        (el) =>
+          !turn.contains(el) &&
+          !el.closest('pre') &&
+          Boolean(turn.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+          isVisible(el),
+      ),
+    );
+    if (found) return true;
+  }
+  return false;
 }
 
 /** Things a composer's action control might be built from, in any of these UIs. */
@@ -609,16 +661,22 @@ function actionSignature(adapter: ProviderAdapter): string | null {
     if ((region.textContent?.length ?? 0) > 3000) break;
   }
 
+  // The conversation comes before the composer. Its copy and rate buttons appear with a reply,
+  // and counted here they would read as the control never returning.
+  const near = composer.parentElement ?? composer;
+
   const parts: string[] = [];
   for (const el of Array.from(region.querySelectorAll(ACTION_CONTROLISH))) {
     if (el === composer || composer.contains(el)) continue;
+    if (!near.contains(el) && composer.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING) continue;
     if (!isVisible(el)) continue;
     parts.push(
       [
         el.tagName,
         el.getAttribute('data-testid') ?? '',
         el.getAttribute('aria-label') ?? '',
-        el.getAttribute('class') ?? '',
+        // A send button greyed out because the box is empty is the same button.
+        (el.getAttribute('class') ?? '').split(/\s+/).filter((c) => c && !/disabled/i.test(c)).join(' '),
         // Deliberately NOT the disabled state. Sending empties the composer, which leaves the
         // send button disabled until you type again — so a signature including it never
         // returns to its pre-send value and the reply reads as never-ending. This is the

@@ -2,7 +2,7 @@
   import { api } from '../../lib/browser';
   import { onMount } from 'svelte';
   import type { AdapterCheck } from '../../lib/selector-check';
-  import type { CandidateTab, ConvergenceStrategy, RunConfig, Seat } from '../../lib/types';
+  import type { Attachment, CandidateTab, ConvergenceStrategy, RunConfig, Seat } from '../../lib/types';
   import Capture from './Capture.svelte';
 
   let { onstart }: { onstart: (c: RunConfig, s: Array<Omit<Seat, 'status'>>) => void } = $props();
@@ -14,6 +14,24 @@
   let names = $state<Record<number, string>>({});
 
   let topic = $state('');
+  let attachments = $state<Attachment[]>([]);
+  let fileError = $state<string | null>(null);
+  const attachedChars = $derived(attachments.reduce((n, f) => n + f.text.length, 0));
+
+  async function addFiles(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    fileError = null;
+    for (const file of Array.from(input.files ?? [])) {
+      const text = await file.text();
+      if (text.includes('\u0000')) {
+        fileError = `${file.name} is not a text file, so it was not added.`;
+        continue;
+      }
+      attachments = [...attachments.filter((a) => a.name !== file.name), { name: file.name, text }];
+    }
+    // Cleared so that picking the same file again, after editing it, fires a change.
+    input.value = '';
+  }
   let maxRounds = $state(6);
   let convergence = $state<ConvergenceStrategy>('self-report');
   let autoDrop = $state(false);
@@ -89,7 +107,7 @@
       role: roles[t.tabId] as 'participant' | 'narrator',
     }));
     onstart(
-      { topic: topic.trim(), maxRounds, convergence, autoDrop, wordBudget, turnMode },
+      { topic: topic.trim(), attachments: $state.snapshot(attachments), maxRounds, convergence, autoDrop, wordBudget, turnMode },
       seats,
     );
   }
@@ -194,6 +212,21 @@
       ></textarea>
     </div>
 
+    <div class="field">
+      <label class="label" for="files">Attach text files</label>
+      <input id="files" type="file" multiple onchange={addFiles} />
+      {#each attachments as f (f.name)}
+        <div class="file">
+          <span>{f.name} — {f.text.length} characters</span>
+          <button class="tiny" onclick={() => (attachments = attachments.filter((a) => a !== f))}>Remove</button>
+        </div>
+      {/each}
+      {#if fileError}<span class="problem">{fileError}</span>{/if}
+      {#if attachedChars > 30000}
+        <span class="problem">{attachedChars} characters attached: a chat may refuse a message this long.</span>
+      {/if}
+    </div>
+
     <div class="grid">
       <div class="field">
         <label class="label" for="rounds">Max rounds</label>
@@ -244,6 +277,7 @@
 </div>
 
 <style>
+  .file { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 12px; }
   .wrap { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, .85fr); gap: 16px; align-items: start; }
   @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } }
 

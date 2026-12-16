@@ -21,7 +21,11 @@
  *                     and never resumes                                         (real Kimi)
  *   ?mode=icon-only   no nameable stop control at all: one unlabelled icon button that swaps
  *                     between send and stop, plus long silent gaps mid-reply     (real Kimi)
+ *   ?mode=greyed-send send button gets a `disabled` class, then turns into an unnamed stop
+ *                     icon; one long silent gap                                   (real Qwen)
+ *   ?mode=choice      two replies and a button under each; one remains once picked  (real Qwen)
  *
+ *   &toolbar=yes      a Copy button appears under a finished reply
  *   &words=N          length of the generated reply (default 220)
  *   &thinkms=N        length of the silent reasoning gap in `thinking` mode (default 9000)
  *   &speed=N          ms between chunks (default 20)
@@ -42,6 +46,8 @@ const composer = document.getElementById('composer');
 const sendBtn = document.getElementById('send');
 const stopBtn = document.getElementById('stop');
 const artifact = document.getElementById('artifact');
+
+if (mode === 'greyed-send') sendBtn.className = 'act-send';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -121,7 +127,7 @@ async function respond(prompt) {
   // 'thinking' hides the stop button on purpose: that is the Kimi shape exactly — a real
   // stop control exists but our adapter does not know its selector, so silence is the only
   // signal the driver has, and the model is about to be silent for a long time.
-  if (mode !== 'no-stop' && mode !== 'thinking' && mode !== 'icon-only') stopBtn.hidden = false;
+  if (!['no-stop', 'thinking', 'icon-only', 'greyed-send'].includes(mode)) stopBtn.hidden = false;
   sendBtn.disabled = true;
 
   // The failure that survived every length check we had: plenty of characters, cut before
@@ -130,6 +136,40 @@ async function respond(prompt) {
     mode === 'no-footer'
       ? body(prompt)
       : `${body(prompt)}\nCONVERGED: ${converge} — mock reason`;
+
+  if (mode === 'greyed-send') {
+    sendBtn.className = 'act-send disabled';
+    const msg = append('assistant', '');
+    await sleep(600);
+    // The stop control is a different, unnamed button.
+    sendBtn.removeAttribute('data-testid');
+    sendBtn.removeAttribute('aria-label');
+    sendBtn.className = 'act-busy';
+    msg.textContent = full.slice(0, 200);
+    await sleep(gapMs);
+    msg.textContent = full;
+    sendBtn.setAttribute('data-testid', 'send-button');
+    sendBtn.setAttribute('aria-label', 'Send message');
+    sendBtn.className = 'act-send disabled';
+    return;
+  }
+
+  if (mode === 'choice') {
+    stopBtn.hidden = true;
+    const msg = append('assistant', full);
+    for (const n of [1, 2]) {
+      const pick = document.createElement('button');
+      pick.textContent = 'I prefer this response';
+      pick.addEventListener('click', () => {
+        for (const b of thread.querySelectorAll('.pick')) b.remove();
+        msg.textContent = `CHOSEN ${n}\n${full}`;
+      });
+      pick.className = 'pick';
+      thread.appendChild(pick);
+    }
+    sendBtn.disabled = false;
+    return;
+  }
 
   if (mode === 'icon-only') {
     // Kimi's real composer: one unlabelled icon that becomes a stop square while writing.
@@ -187,6 +227,12 @@ async function respond(prompt) {
 
   // Observed on a real idle Claude thread: the reply is finished but "Stop response" stays
   // in the DOM. Leaving it visible here keeps the detector honest about stale UI.
+  if (params.get('toolbar') === 'yes') {
+    const copy = document.createElement('button');
+    copy.setAttribute('aria-label', 'Copy');
+    copy.textContent = 'Copy';
+    thread.lastElementChild.appendChild(copy);
+  }
   if (mode !== 'stuck-stop') stopBtn.hidden = true;
   sendBtn.disabled = false;
 }

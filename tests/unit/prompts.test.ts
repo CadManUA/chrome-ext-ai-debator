@@ -115,3 +115,29 @@ describe('adapterForUrl', () => {
     expect(adapterForUrl('https://example.com/')).toBeUndefined();
   });
 });
+
+describe('attached files', () => {
+  const config = {
+    topic: 't',
+    maxRounds: 2,
+    convergence: 'manual' as const,
+    autoDrop: false,
+    wordBudget: 100,
+    turnMode: 'serial' as const,
+  };
+
+  it('puts every file into the first prompt of a participant', async () => {
+    const { participantSeed } = await import('../../lib/prompts');
+    const prompt = participantSeed(
+      { ...config, attachments: [{ name: 'rules.md', text: 'grid 50 mm' }] },
+      'A',
+      ['B'],
+    );
+    expect(prompt).toContain('FILE: rules.md\n~~~~\ngrid 50 mm\n~~~~');
+  });
+
+  it('adds nothing when there are no files', async () => {
+    const { participantSeed } = await import('../../lib/prompts');
+    expect(participantSeed(config, 'A', ['B'])).not.toContain('ATTACHED FILES');
+  });
+});

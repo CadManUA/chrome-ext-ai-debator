@@ -294,8 +294,15 @@ export interface TurnRecord {
   diagnostics?: Diagnostics;
 }
 
+export interface Attachment {
+  name: string;
+  text: string;
+}
+
 export interface RunConfig {
   topic: string;
+  /** Text files pasted into every participant's first prompt. */
+  attachments?: Attachment[];
   maxRounds: number;
   convergence: ConvergenceStrategy;
   /** Continue past a failed participant instead of pausing to ask. */

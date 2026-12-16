@@ -21,6 +21,7 @@ const PROMPT = 'Explain optimistic concurrency control in detail, with examples.
 const FAST = {
   quiescenceMs: 300,
   stopGoneConfirmMs: 150,
+  unsignalledQuietMs: 900,
   pollMs: 60,
   settleQuietMs: [800, 2_000],
 };
@@ -289,6 +290,36 @@ test('does not hang when a stop button is left visible after the reply', async (
   expect(res.extraction!.text.length).toBeGreaterThan(150);
   // Resolves via the stale-stop escape, nowhere near the 300s detect timeout.
   expect(Date.now() - started).toBeLessThan(10_000);
+});
+
+test('takes the control row under a reply as the end of it', async ({ page }) => {
+  await open(page, 'mode=no-stop&words=60&speed=5&toolbar=yes', { unsignalledQuietMs: 60_000 });
+  const res = await run(page);
+
+  expect(res.ok).toBe(true);
+  expect(res.extraction?.text).toContain('CONVERGED');
+});
+
+test('does not mistake a greyed-out send button for a busy one', async ({ page }) => {
+  // Qwen: sending empties the box and adds a `disabled` class. Latched as "generating", the
+  // real stop control that follows then read as "finished".
+  await open(page, 'mode=greyed-send&words=60&speed=5&gapms=2500');
+  const res = await run(page);
+
+  expect(res.ok).toBe(true);
+  expect(res.extraction?.text).toContain('CONVERGED');
+});
+
+test('waits for the person to pick one of two replies', async ({ page }) => {
+  await open(page, 'mode=choice&words=60&speed=5');
+  const pending = run(page);
+
+  await page.waitForTimeout(3_000);
+  await page.getByRole('button', { name: 'I prefer this response' }).first().click();
+  const res = await pending;
+
+  expect(res.ok).toBe(true);
+  expect(res.extraction?.text).toContain('CHOSEN');
 });
 
 test('reports no-new-message when nothing ever replies', async ({ page }) => {

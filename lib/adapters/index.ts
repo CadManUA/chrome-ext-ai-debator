@@ -117,6 +117,7 @@ const gemini: ProviderAdapter = {
       'div[aria-label="Enter a prompt for Gemini"]',
       'rich-textarea div.ql-editor[contenteditable="true"]',
       'div.ql-editor[contenteditable="true"]',
+      'div[data-test-id="prompt-input"]',
       'div[contenteditable="true"][role="textbox"]',
     ],
     kind: 'contenteditable',
@@ -133,12 +134,18 @@ const gemini: ProviderAdapter = {
   },
 
   generating: {
-    stopSelectors: ['button[aria-label*="Stop" i]', '.stop-icon'],
+    stopSelectors: [
+      'button[aria-label*="Stop" i]',
+      'button[aria-label*="Остановить" i]',
+      '.stop-icon',
+      'section[data-test-id="model-response"][data-turn-status]:not([data-turn-status="settled"])',
+    ],
   },
 
   response: {
-    // CONFIRMED (8/8 where not minimized)
+    // The turn-id block holds the reply only, without the action bar under it.
     selectors: [
+      'section[data-test-id="model-response"] div[data-model-response-turn-id]',
       'model-response message-content .markdown',
       'message-content.model-response-text',
       'model-response message-content',
@@ -194,9 +201,9 @@ const qwen: ProviderAdapter = {
   label: 'Qwen',
   urlPatterns: ['https://chat.qwen.ai/*'],
   composer: { selectors: ['div[contenteditable="true"]', 'textarea#chat-input', 'textarea'], kind: 'auto' },
-  submit: { strategy: 'auto', buttonSelectors: ['button#send-message-button', 'button[type="submit"]'] },
-  generating: { stopSelectors: ['button[aria-label*="Stop" i]', 'button#stop-button'] },
-  response: { selectors: ['div.markdown-content-container', 'div[class*="assistant"] .markdown'] },
+  submit: { strategy: 'auto', buttonSelectors: ['button.send-button', 'button#send-message-button', 'button[type="submit"]'] },
+  generating: { stopSelectors: ['button[aria-label*="Stop" i]', 'button[aria-label*="Остановить" i]', 'button#stop-button'] },
+  response: { selectors: ['div.qwen-markdown', 'div.markdown-content-container', 'div[class*="assistant"] .markdown'] },
 };
 
 const kimi: ProviderAdapter = {
@@ -238,7 +245,9 @@ const deepseek: ProviderAdapter = {
   label: 'DeepSeek',
   urlPatterns: ['https://chat.deepseek.com/*'],
   composer: { selectors: ['textarea#chat-input', 'div[contenteditable="true"]', 'textarea'], kind: 'auto' },
-  submit: { strategy: 'auto', buttonSelectors: ['div[role="button"][aria-disabled="false"]', 'button[type="submit"]'] },
+  // Enter, not a button: the send control has no name of its own, and a generic
+  // role=button selector clicked the first toggle under the composer instead.
+  submit: { strategy: 'enter' },
   generating: { stopSelectors: ['div[aria-label*="Stop" i]', 'button[aria-label*="Stop" i]'] },
   response: { selectors: ['div.ds-markdown', 'div[class*="markdown"]'] },
 };
