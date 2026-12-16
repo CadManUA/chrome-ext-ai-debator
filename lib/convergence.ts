@@ -67,7 +67,8 @@ export function parseNarratorSummary(round: number, raw: string): RoundSummary {
   };
 
   const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const candidate = fenced?.[1] ?? sliceOutermostObject(raw);
+  // A code editor on the page renders indentation as non-breaking spaces, which JSON rejects.
+  const candidate = (fenced?.[1] ?? sliceOutermostObject(raw))?.replace(/\u00a0/g, ' ');
   if (!candidate) return { ...base, parseError: 'no json object found in narrator reply' };
 
   try {

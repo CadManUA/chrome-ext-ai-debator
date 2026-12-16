@@ -122,3 +122,10 @@ describe('parseNarratorSummary', () => {
     expect(s.agreements).toEqual(['ok']);
   });
 });
+
+describe('narrator json read back from a code editor', () => {
+  it('parses indentation made of non-breaking spaces, after a column of line numbers', () => {
+    const raw = 'json\n1\n2\n3\n{\n\u00a0\u00a0"converged":\u00a0true\n}';
+    expect(parseNarratorSummary(1, raw).converged).toBe(true);
+  });
+});
