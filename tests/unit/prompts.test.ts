@@ -90,7 +90,7 @@ describe('narratorSeed', () => {
   it('demands a json-only reply and lists participants', () => {
     const n = narratorSeed(config, ['Claude', 'GPT']);
     expect(n).toContain('Claude, GPT');
-    expect(n).toContain('```json');
+    expect(n).toContain('NO code block');
     expect(n).toMatch(/observer/i);
   });
 });
