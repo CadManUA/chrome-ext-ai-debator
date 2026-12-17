@@ -17,6 +17,7 @@ export interface Preset {
 export interface BridgeSettings {
   enabled: boolean;
   token: string;
+  port: number;
   preset: Preset | null;
 }
 
@@ -25,6 +26,12 @@ export interface BridgeStatus {
   text: string;
 }
 
+export const DEFAULT_PORT = 8790;
+
+/** A port a program without administrator rights may listen on. */
+export const validPort = (port: number): number =>
+  Number.isInteger(port) && port >= 1024 && port <= 65535 ? port : DEFAULT_PORT;
+
 const SETTINGS = 'bridge';
 const STATUS = 'bridgeStatus';
 /** The order being worked on, stored so that a restarted worker still reports it. */
@@ -32,7 +39,7 @@ export const ORDER = 'bridgeOrder';
 
 export async function getBridge(): Promise<BridgeSettings> {
   const got = await api.storage.local.get(SETTINGS);
-  return { enabled: false, token: '', preset: null, ...(got[SETTINGS] as Partial<BridgeSettings>) };
+  return { enabled: false, token: '', port: DEFAULT_PORT, preset: null, ...(got[SETTINGS] as Partial<BridgeSettings>) };
 }
 
 export async function saveBridge(patch: Partial<BridgeSettings>): Promise<void> {

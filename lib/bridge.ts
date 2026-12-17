@@ -8,10 +8,8 @@ import { api } from './browser';
 import { runToMarkdown } from './exportMarkdown';
 import { isRunning, startRun } from './orchestrator';
 import { getRun } from './store';
-import { getBridge, ORDER, say, type Preset } from './bridgeStore';
+import { getBridge, ORDER, say, type BridgeSettings, type Preset } from './bridgeStore';
 import type { Attachment, CandidateTab, RunConfig, RunState, Seat } from './types';
-
-export const BRIDGE_URL = 'http://127.0.0.1:8790';
 
 interface Order {
   id: number;
@@ -49,8 +47,11 @@ export function matchSeats(preset: Preset, tabs: CandidateTab[]): Array<Omit<Sea
   });
 }
 
-async function call(token: string, path: string, body?: unknown): Promise<unknown> {
-  const response = await fetch(BRIDGE_URL + path, {
+type Link = Pick<BridgeSettings, 'token' | 'port'>;
+
+async function call(link: Link, path: string, body?: unknown): Promise<unknown> {
+  const { token, port } = link;
+  const response = await fetch(`http://127.0.0.1:${port}${path}`, {
     method: body === undefined ? 'GET' : 'POST',
     headers: { Authorization: `Bearer ${token}` },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -74,20 +75,21 @@ export async function pollBridge(listTabs: () => Promise<CandidateTab[]>): Promi
   if (polling) return;
   polling = true;
   try {
-    const { enabled, token, preset } = await getBridge();
+    const { enabled, token, port, preset } = await getBridge();
     if (!enabled || !token) return;
+    const link = { token, port };
     const got = await api.storage.local.get(ORDER);
     const current = got[ORDER] as number | undefined;
 
     if (current !== undefined) {
       const run = await getRun();
       if (isRunning()) {
-        await call(token, '/report', { id: current, status: 'running', note: progress(run) });
+        await call(link, '/report', { id: current, status: 'running', note: progress(run) });
         await say(`Running a debate for the program, round ${run.round}.`);
         return;
       }
       const ok = run.status === 'done';
-      await call(token, '/report', {
+      await call(link, '/report', {
         id: current,
         status: ok ? 'done' : 'failed',
         note: ok ? `Кругов: ${run.round}.` : `Спор прерван (${run.status}).`,
@@ -100,7 +102,7 @@ export async function pollBridge(listTabs: () => Promise<CandidateTab[]>): Promi
 
     // A debate started by hand keeps the tabs; the order waits for its turn.
     if (isRunning()) return;
-    const order = (await call(token, '/next')) as Order | null;
+    const order = (await call(link, '/next')) as Order | null;
     if (!order) {
       await say('Connected. No task.');
       return;
@@ -110,7 +112,7 @@ export async function pollBridge(listTabs: () => Promise<CandidateTab[]>): Promi
       const note = preset
         ? 'Нет открытых чатов для сохранённого состава: нужно хотя бы два участника.'
         : 'Состав участников не сохранён в панели AI Debator.';
-      await call(token, '/report', { id: order.id, status: 'failed', note });
+      await call(link, '/report', { id: order.id, status: 'failed', note });
       await say('A task arrived, but the saved panel cannot be seated.');
       return;
     }
