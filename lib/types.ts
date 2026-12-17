@@ -209,6 +209,8 @@ export interface Steer {
 
 export interface FinalSummary {
   text: string;
+  /** The narrator's page markup, so the export keeps headings and formulas. */
+  html?: string;
   /** Why the run ended, so the reader knows whether the panel finished or was cut off. */
   endReason: string;
   roundsCompleted: number;

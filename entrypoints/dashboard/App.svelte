@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api } from '../../lib/browser';
+  import { runToMarkdown } from '../../lib/exportMarkdown';
   import { onMount } from 'svelte';
   import { EMPTY_RUN, getRun } from '../../lib/store';
   import type { RunConfig, RunState, Seat } from '../../lib/types';
@@ -45,13 +46,23 @@
    * It contains prompt and reply excerpts from the run, and page markup for any failure —
    * i.e. your actual conversation content. It is written to your downloads and sent nowhere.
    */
-  function exportRun() {
-    const blob = new Blob([JSON.stringify(run, null, 2)], { type: 'application/json' });
+  function download(content: string, type: string, extension: string) {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `ai-debator-run-${run.startedAt?.replace(/[:.]/g, '-') ?? 'latest'}.json`;
+    a.href = URL.createObjectURL(new Blob([content], { type }));
+    a.download = `ai-debator-run-${run.startedAt?.replace(/[:.]/g, '-') ?? 'latest'}.${extension}`;
     a.click();
     URL.revokeObjectURL(a.href);
+  }
+
+  let exportedText = $state(false);
+  function exportMarkdown() {
+    download(runToMarkdown(run), 'text/markdown', 'md');
+    exportedText = true;
+    setTimeout(() => (exportedText = false), 2500);
+  }
+
+  function exportRun() {
+    download(JSON.stringify(run, null, 2), 'application/json', 'json');
     exported = true;
     setTimeout(() => (exported = false), 2500);
   }
@@ -150,6 +161,7 @@
         <button onclick={() => send('RESET_RUN')}>New panel</button>
       {/if}
       {#if run.records?.length}
+        <button onclick={exportMarkdown}>{exportedText ? 'Saved' : 'Export .md'}</button>
         <button onclick={exportRun}>{exported ? 'Saved' : 'Export run'}</button>
       {/if}
     </div>

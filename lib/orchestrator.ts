@@ -432,7 +432,7 @@ async function writeFinalSummary(endReason: EndReason): Promise<void> {
   await setRun({
     ...after,
     turns: after.turns.slice(0, -1),
-    finalSummary: { ...base, text: turn?.text ?? '' },
+    finalSummary: { ...base, text: turn?.text ?? '', html: turn?.html },
   });
 }
 
