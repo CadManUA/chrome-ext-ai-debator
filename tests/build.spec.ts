@@ -43,13 +43,14 @@ describe('production build', () => {
     expect(driver).toContain('no element on this page matched');
   });
 
-  it('ships no localhost permission — the mock adapter is e2e-only', () => {
+  it('opens one local address, for the model link; the mock adapter stays e2e-only', () => {
     const manifest = JSON.parse(readFileSync(join(OUT, 'manifest.json'), 'utf8')) as {
       host_permissions: string[];
       content_scripts: Array<{ matches: string[] }>;
     };
-    const all = [...manifest.host_permissions, ...manifest.content_scripts.flatMap((c) => c.matches)];
-    expect(all.some((m) => m.includes('localhost') || m.includes('127.0.0.1'))).toBe(false);
+    const local = (m: string) => m.includes('localhost') || m.includes('127.0.0.1');
+    expect(manifest.host_permissions.filter(local)).toEqual(['http://127.0.0.1/*']);
+    expect(manifest.content_scripts.flatMap((c) => c.matches).some(local)).toBe(false);
     expect(manifest.host_permissions).toContain('https://claude.ai/*');
   });
 
