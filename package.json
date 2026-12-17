@@ -19,6 +19,9 @@
     "test:live:login": "node tests/live/login.mjs",
     "test:all": "npm run check && npm run test && npm run test:e2e"
   },
+  "dependencies": {
+    "linkedom": "^0.18.13"
+  },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
     "@types/chrome": "^0.2.5",

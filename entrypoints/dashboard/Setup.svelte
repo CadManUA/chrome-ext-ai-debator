@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import type { AdapterCheck } from '../../lib/selector-check';
   import type { Attachment, CandidateTab, ConvergenceStrategy, RunConfig, Seat } from '../../lib/types';
+  import Bridge from './Bridge.svelte';
   import Capture from './Capture.svelte';
 
   let { onstart }: { onstart: (c: RunConfig, s: Array<Omit<Seat, 'status'>>) => void } = $props();
@@ -88,6 +89,20 @@
 
   const participants = $derived(tabs.filter((t) => roles[t.tabId] === 'participant'));
   const narrators = $derived(tabs.filter((t) => roles[t.tabId] === 'narrator'));
+
+  const preset = $derived(
+    participants.length >= 2 && narrators.length <= 1
+      ? {
+          seats: [...participants, ...narrators].map((t) => ({
+            url: t.url,
+            providerId: t.providerId,
+            displayName: names[t.tabId]?.trim() || t.providerLabel,
+            role: roles[t.tabId] as 'participant' | 'narrator',
+          })),
+          config: { maxRounds, convergence, autoDrop, wordBudget, turnMode },
+        }
+      : null,
+  );
 
   const problem = $derived.by(() => {
     if (!topic.trim()) return 'Give the panel a topic.';
@@ -273,6 +288,8 @@
       <button class="primary" disabled={!!problem} onclick={start}>Start panel</button>
       {#if problem}<span class="problem">{problem}</span>{/if}
     </div>
+
+    <Bridge {preset} />
   </section>
 </div>
 

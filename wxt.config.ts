@@ -32,8 +32,10 @@ export default defineConfig({
 
     // Justifications for each of these are in docs/store-listing.md, which is where the
     // reviewer-facing wording lives so it stays consistent across three stores.
-    permissions: ['tabs', 'scripting', 'storage'],
+    permissions: ['tabs', 'scripting', 'storage', 'alarms'],
     host_permissions: [
+      // The local program that passes the model's tasks, see lib/bridge.ts.
+      'http://127.0.0.1/*',
       'https://claude.ai/*',
       'https://chatgpt.com/*',
       'https://chat.openai.com/*',

@@ -27,7 +27,12 @@
       }
     };
     api.storage.onChanged.addListener(listener);
-    return () => api.storage.onChanged.removeListener(listener);
+    // While the console is open a task is picked up within seconds, not at the next alarm.
+    const poll = setInterval(() => void api.runtime.sendMessage({ type: 'BRIDGE_POLL' }), 5000);
+    return () => {
+      clearInterval(poll);
+      api.storage.onChanged.removeListener(listener);
+    };
   });
 
   const showSetup = $derived(run.status === 'idle' || run.status === 'aborted' || !run.seats.length);

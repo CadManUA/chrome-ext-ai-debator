@@ -413,6 +413,7 @@ export interface CandidateTab {
 
 export type BgMessage =
   | { type: 'LIST_TABS' }
+  | { type: 'BRIDGE_POLL' }
   | { type: 'START_RUN'; config: RunConfig; seats: Array<Omit<Seat, 'status'>> }
   | { type: 'RESOLVE_INCIDENT'; action: IncidentAction }
   | { type: 'STOP_RUN' }

@@ -1,3 +1,4 @@
+import { pollBridge } from '../lib/bridge';
 import { ADAPTERS, ADAPTERS_BY_ID, adapterForUrl } from '../lib/adapters';
 import { action, api, injectScript } from '../lib/browser';
 import type { AdapterCheck } from '../lib/selector-check';
@@ -20,8 +21,18 @@ export default defineBackground(() => {
   // is "running" is a leftover from a terminated worker.
   void reconcileOrphanedRun('The extension restarted while a panel was running.');
 
+  // Half a minute is the shortest alarm a browser allows.
+  const poll = () => void pollBridge(listCandidateTabs);
+  void api.alarms.create('bridge', { periodInMinutes: 0.5 });
+  api.alarms.onAlarm.addListener(poll);
+
   api.runtime.onMessage.addListener((msg: BgMessage, _sender, sendResponse) => {
     switch (msg.type) {
+      case 'BRIDGE_POLL':
+        poll();
+        sendResponse({ ok: true });
+        return false;
+
       case 'LIST_TABS':
         void listCandidateTabs().then(sendResponse);
         return true;
