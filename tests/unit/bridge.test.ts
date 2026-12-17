@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchSeats } from '../../lib/bridge';
+import { matchSeats, panelFor } from '../../lib/bridge';
 import type { Preset } from '../../lib/bridgeStore';
 import type { CandidateTab } from '../../lib/types';
 
@@ -18,5 +18,16 @@ describe('matchSeats', () => {
       ['A', 11],
       ['B', 10],
     ]);
+  });
+});
+
+describe('panelFor', () => {
+  const advisor = seat('Gemini', 'gemini', 'g/1');
+
+  it('seats the adviser alone for one question, and says what is missing', () => {
+    const ask = panelFor({ kind: 'ask' }, { preset: null, advisor });
+    expect('preset' in ask && [ask.preset.seats.length, ask.preset.config.solo]).toEqual([1, true]);
+    expect(panelFor({ kind: 'ask' }, { preset: null, advisor: null })).toHaveProperty('missing');
+    expect(panelFor({ kind: 'debate' }, { preset: null, advisor })).toHaveProperty('missing');
   });
 });

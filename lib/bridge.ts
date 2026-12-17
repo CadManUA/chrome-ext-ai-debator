@@ -5,7 +5,7 @@
  */
 import { parseHTML } from 'linkedom/worker';
 import { api } from './browser';
-import { runToMarkdown } from './exportMarkdown';
+import { htmlToMarkdown, runToMarkdown } from './exportMarkdown';
 import { isRunning, startRun } from './orchestrator';
 import { getRun } from './store';
 import { getBridge, ORDER, say, type BridgeSettings, type Preset } from './bridgeStore';
@@ -13,6 +13,7 @@ import type { Attachment, CandidateTab, RunConfig, RunState, Seat } from './type
 
 interface Order {
   id: number;
+  kind: 'debate' | 'ask';
   topic: string;
   files: Attachment[];
 }
@@ -61,8 +62,40 @@ async function call(link: Link, path: string, body?: unknown): Promise<unknown> 
   return response.json();
 }
 
+/** The panel an order needs: the saved one for a debate, the adviser alone for a question. */
+export function panelFor(
+  order: Pick<Order, 'kind'>,
+  { preset, advisor }: Pick<BridgeSettings, 'preset' | 'advisor'>,
+): { preset: Preset } | { missing: string } {
+  if (order.kind !== 'ask') {
+    return preset ? { preset } : { missing: 'Состав участников не сохранён в панели AI Debator.' };
+  }
+  if (!advisor) return { missing: 'Чат-советчик не выбран в панели AI Debator.' };
+  return {
+    preset: {
+      seats: [{ ...advisor, role: 'participant' }],
+      config: {
+        solo: true,
+        maxRounds: 1,
+        convergence: 'self-report',
+        autoDrop: false,
+        wordBudget: 0,
+        turnMode: 'serial',
+      },
+    },
+  };
+}
+
 const parsePage = (html: string) =>
   parseHTML(`<html><body>${html}</body></html>`).document.body as unknown as Element;
+
+/** A question gets the reply alone; a debate gets the whole account. */
+function resultOf(run: RunState): string {
+  if (!run.turns.length) return '';
+  if (!run.config.solo) return runToMarkdown(run, parsePage);
+  const turn = run.turns[run.turns.length - 1]!;
+  return (turn.html && htmlToMarkdown(turn.html, parsePage)) || turn.text;
+}
 
 function progress(run: RunState): string {
   const waiting = run.incident ? ' Ждёт решения человека в панели AI Debator.' : '';
@@ -75,7 +108,7 @@ export async function pollBridge(listTabs: () => Promise<CandidateTab[]>): Promi
   if (polling) return;
   polling = true;
   try {
-    const { enabled, token, port, preset } = await getBridge();
+    const { enabled, token, port, preset, advisor } = await getBridge();
     if (!enabled || !token) return;
     const link = { token, port };
     const got = await api.storage.local.get(ORDER);
@@ -85,7 +118,7 @@ export async function pollBridge(listTabs: () => Promise<CandidateTab[]>): Promi
       const run = await getRun();
       if (isRunning()) {
         await call(link, '/report', { id: current, status: 'running', note: progress(run) });
-        await say(`Running a debate for the program, round ${run.round}.`);
+        await say(`Working on a task from the program, round ${run.round}.`);
         return;
       }
       const ok = run.status === 'done';
@@ -93,7 +126,7 @@ export async function pollBridge(listTabs: () => Promise<CandidateTab[]>): Promi
         id: current,
         status: ok ? 'done' : 'failed',
         note: ok ? `Кругов: ${run.round}.` : `Спор прерван (${run.status}).`,
-        markdown: run.turns.length ? runToMarkdown(run, parsePage) : '',
+        markdown: resultOf(run),
       });
       await api.storage.local.remove(ORDER);
       await say('Result sent to the program.');
@@ -107,18 +140,22 @@ export async function pollBridge(listTabs: () => Promise<CandidateTab[]>): Promi
       await say('Connected. No task.');
       return;
     }
-    const seats = preset ? matchSeats(preset, await listTabs()) : [];
-    if (!preset || seats.filter((s) => s.role === 'participant').length < 2) {
-      const note = preset
-        ? 'Нет открытых чатов для сохранённого состава: нужно хотя бы два участника.'
-        : 'Состав участников не сохранён в панели AI Debator.';
+    const panel = panelFor(order, { preset, advisor });
+    const seats = 'preset' in panel ? matchSeats(panel.preset, await listTabs()) : [];
+    const needed = order.kind === 'ask' ? 1 : 2;
+    if (!('preset' in panel) || seats.filter((s) => s.role === 'participant').length < needed) {
+      const note = 'missing' in panel ? panel.missing : 'Нужные чаты не открыты в браузере.';
       await call(link, '/report', { id: order.id, status: 'failed', note });
-      await say('A task arrived, but the saved panel cannot be seated.');
+      await say('A task arrived, but its chats cannot be seated.');
       return;
     }
     await api.storage.local.set({ [ORDER]: order.id });
-    void startRun({ ...preset.config, topic: order.topic, attachments: order.files }, seats);
-    await say('Task received, debate started.');
+    // Reported the moment it ends, so a waiting question is not held until the next poll.
+    void startRun(
+      { ...panel.preset.config, topic: order.topic, attachments: order.files },
+      seats,
+    ).then(() => pollBridge(listTabs));
+    await say('Task received, started.');
   } catch (err) {
     await say(`No connection to the program: ${err instanceof Error ? err.message : String(err)}`);
   } finally {

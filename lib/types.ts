@@ -306,6 +306,8 @@ export interface Attachment {
 }
 
 export interface RunConfig {
+  /** One question to one chat: no panel wording, no minimum of two seats. */
+  solo?: boolean;
   topic: string;
   /** Text files pasted into every participant's first prompt. */
   attachments?: Attachment[];

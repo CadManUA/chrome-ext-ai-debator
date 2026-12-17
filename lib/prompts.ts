@@ -23,6 +23,17 @@ function attachmentLines(config: RunConfig): string[] {
   ];
 }
 
+/** A plain question to a single adviser, without any of the panel framing. */
+export function soloPrompt(config: RunConfig): string {
+  return [
+    config.topic,
+    '',
+    ...attachmentLines(config),
+    'Answer in the language of the question. Be complete and concrete. Put all code in fenced',
+    `code blocks. ${INLINE_RULE}`,
+  ].join('\n');
+}
+
 export function participantSeed(
   config: RunConfig,
   selfName: string,

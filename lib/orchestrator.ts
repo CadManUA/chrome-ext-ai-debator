@@ -7,6 +7,7 @@ import {
   parseConverged,
   participantRound,
   participantSeed,
+  soloPrompt,
   stripConverged,
   type EndReason,
 } from './prompts';
@@ -249,7 +250,7 @@ async function runLoop(): Promise<void> {
     await appendLog('info', `--- Round ${round} ---`);
 
     const active = participants();
-    if (active.length < 2) {
+    if (active.length < (run.config.solo ? 1 : 2)) {
       await appendLog('warn', 'Fewer than two participants remain. Ending run.');
       endReason = 'too-few-participants';
       break;
@@ -265,7 +266,9 @@ async function runLoop(): Promise<void> {
     for (const seat of active) {
       prompts.set(
         seat.seatId,
-        round === 1
+        run.config.solo
+          ? soloPrompt(run.config)
+          : round === 1
           ? participantSeed(
               run.config,
               seat.displayName,
@@ -447,10 +450,12 @@ async function runRoundSerial(
   prompts: Map<string, string>,
   round: number,
 ): Promise<RoundResult> {
+  // An adviser may rightly answer in a line, so only panel turns have a length floor.
+  const minimum = (await getRun()).config.solo ? MIN_ACK_CHARS : MIN_REPLY_CHARS;
   const results: RoundResult = [];
   for (const seat of active) {
     if (stopRequested) break;
-    const outcome = await sendTo(seat, prompts.get(seat.seatId)!, MIN_REPLY_CHARS, round);
+    const outcome = await sendTo(seat, prompts.get(seat.seatId)!, minimum, round);
     results.push({ seat, ok: outcome === 'ok' });
     await sleep(timings.sendStaggerMs);
   }

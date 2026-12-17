@@ -289,7 +289,7 @@
       {#if problem}<span class="problem">{problem}</span>{/if}
     </div>
 
-    <Bridge {preset} />
+    <Bridge {preset} {tabs} />
   </section>
 </div>
 

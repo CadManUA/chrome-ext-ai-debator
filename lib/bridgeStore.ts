@@ -19,6 +19,8 @@ export interface BridgeSettings {
   token: string;
   port: number;
   preset: Preset | null;
+  /** The one chat that gets single questions. */
+  advisor: PresetSeat | null;
 }
 
 export interface BridgeStatus {
@@ -39,7 +41,7 @@ export const ORDER = 'bridgeOrder';
 
 export async function getBridge(): Promise<BridgeSettings> {
   const got = await api.storage.local.get(SETTINGS);
-  return { enabled: false, token: '', port: DEFAULT_PORT, preset: null, ...(got[SETTINGS] as Partial<BridgeSettings>) };
+  return { enabled: false, token: '', port: DEFAULT_PORT, preset: null, advisor: null, ...(got[SETTINGS] as Partial<BridgeSettings>) };
 }
 
 export async function saveBridge(patch: Partial<BridgeSettings>): Promise<void> {
