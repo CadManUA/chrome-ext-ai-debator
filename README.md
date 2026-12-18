@@ -1,5 +1,11 @@
 # AI Debator
 
+> **About this fork.** It adds text-file attachments, a readable Markdown export, more reliable
+> reply capture (Gemini, DeepSeek, Qwen) and an optional connection to a local model. That
+> connection needs a companion program on `127.0.0.1` which is **not part of this repository**;
+> without it, leave "Take tasks from the local model" off. The "one-question chat" mode has been
+> tested with a mock chat only, not yet with a real Gemini.
+
 A Chrome extension that runs **multi-model brainstorming panels** across LLM web UIs you're
 already logged into. No API keys.
 
