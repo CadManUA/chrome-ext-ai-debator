@@ -13,6 +13,10 @@ playwright-report/
 tests/mock-provider/dist/
 .auth/
 
+# The companion keeps its secret key here.
+.work/
+__pycache__/
+
 # Captures and exports contain real conversation text. This repo is public.
 docs/*-diag.json
 docs/*run*.json

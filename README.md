@@ -2,7 +2,7 @@
 
 > **About this fork.** It adds text-file attachments, a readable Markdown export, more reliable
 > reply capture (Gemini, DeepSeek, Qwen) and an optional connection to a local model. That
-> connection needs a companion program on `127.0.0.1` which is **not part of this repository**;
+> connection needs the companion program in [`companion/`](companion/README.md) (Windows only);
 > without it, leave "Take tasks from the local model" off. The "one-question chat" mode has been
 > tested with a mock chat only, not yet with a real Gemini.
 
